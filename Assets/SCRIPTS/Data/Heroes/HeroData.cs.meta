@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: b6bfa6cde7e30c94a8b0c159f5620314
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - levelProgression: {instanceID: 0}
+  - statRules: {instanceID: 0}
+  - gameRules: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

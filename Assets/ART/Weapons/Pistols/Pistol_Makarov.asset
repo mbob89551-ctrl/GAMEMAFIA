@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 523eaed9384456d4ab1e1445997300a9, type: 3}
+  m_Name: Pistol_Makarov
+  m_EditorClassIdentifier: Assembly-CSharp::PandaMafia.Data.Weapons.WeaponData
+  id: pistol_makarov
+  icon: {fileID: 21300000, guid: 2e60a9029db7f994389cf918891e8276, type: 3}
+  rightHandSprite: {fileID: 21300000, guid: 2e60a9029db7f994389cf918891e8276, type: 3}
+  leftHandSprite: {fileID: 21300000, guid: 2e60a9029db7f994389cf918891e8276, type: 3}
+  displayName: Makarov Pistol
+  description: Simple 9mm sidearm. Reliable and light.
+  category: 0
+  handling: 0
+  basePower: 5
+  damageMin: 16
+  damageMax: 17
+  hitChancePercent: 100
+  rangeInTurns: 1
+  shotsPerTurn: 1
+  requirements:
+  - stat: 0
+    value: 0
+  weight: 1
+  minCombatLevel: 0
+  priceGold: 400
+  durability: 0
+  stockCurrent: 0
+  stockMax: 0
