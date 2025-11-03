@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6bed76b350dc4e24da42d94f2b6120a4, type: 3}
+  m_Name: CombatStats
+  m_EditorClassIdentifier: Assembly-CSharp::PandaMafia.Data.Shared.CombatStats
+  carryPerStrength: 1
+  accuracyLogitPerPoint: 0.045
+  bodyMulHead: 2
+  bodyMulTorso: 1
+  bodyMulLegs: 0.75
+  bodyWHeadBase: 0.12
+  bodyWTorsoBase: 0.58
+  bodyWLegsBase: 0.3
+  bodyStrayToLegs: 0.5
+  hitChanceMax: 0.95
+  strayFloorBase: 0.03
+  strayFloorPerAcc: 0.002
+  strayFloorPerDistTier: 0.02
+  strayFloorMax: 0.1
+  dodgeMax: 0.4
+  aimAssistMax: 0.1
+  rangeMulTier2: 0.85
+  rangeMulTier3: 0.7
+  staminaC: 0.03
+  staminaAlpha: 0.85
+  hpPerHealthPoint: 6

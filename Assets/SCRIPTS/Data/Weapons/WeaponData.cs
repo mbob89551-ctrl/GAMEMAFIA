@@ -21,7 +21,7 @@ namespace PandaMafia.Data.Weapons
         // -------- Визуал для UI / Иконки --------
         [Header("Визуал для UI / Иконки")]
         [Tooltip("Иконка оружия для интерфейса (магазин, инвентарь и т.д.)")]
-        public Sprite icon; // ← добавили это поле
+        public Sprite icon;
 
         // -------- Визуал на герое (paper-doll) --------
         [Header("Визуал на герое (UI, paper-doll)")]
@@ -37,14 +37,25 @@ namespace PandaMafia.Data.Weapons
         public WeaponCategory category;                   // Категория (и навык владения)
         public HandlingType handling = HandlingType.OneHand; // Хват: OneHand/TwoHand
 
-        // -------- Основные боевые параметры --------
-        [Header("Основные параметры боя")]
-        [Min(0)] public int basePower = 0;               // Для "силы предмета"/рейтинга
-        [Min(0)] public int damageMin = 1;               // Урон: от
-        [Min(0)] public int damageMax = 1;               // Урон: до
-        [Range(0, 100)] public int hitChancePercent = 100; // Шанс попадания, %
-        [Min(0)] public int rangeInTurns = 0;            // Дальность в ходах (0 = вплотную)
-        [Min(1)] public int shotsPerTurn = 1;            // Выстрелов за ход
+        // -------- БОЙ (новая модель) --------
+        [Header("Бой / Точность / Дальность (Новая модель)")]
+        [Range(0f, 1f)] public float baseHitChance = 0.40f; // базовый шанс попадания 0..1
+        [Min(1)]        public int   shotsPerTurn  = 1;     // выстрелов за ход (очередь)
+
+        [Tooltip("Урон одним патроном (до множителей за части тела).")]
+        [Min(0)]        public int   damagePerBullet = 1;
+
+        [Tooltip("Эффективная дальность — до неё без штрафа (в твоих единицах).")]
+        [Min(0f)]       public float effectiveRange = 5f;
+
+        [Tooltip("Граница Tier2 (штраф 2 уровня).")]
+        [Min(0f)]       public float rangeTier2 = 10f;
+
+        [Tooltip("Граница Tier3+ (сильный штраф).")]
+        [Min(0f)]       public float rangeTier3 = 20f;
+
+        [Header("Вес предмета")]
+        [Min(0)] public int weight = 1;
 
         // -------- Требования к использованию --------
         [Header("Требования к использованию (опционально)")]
@@ -58,17 +69,12 @@ namespace PandaMafia.Data.Weapons
             [Min(0)] public int value;
         }
 
-        // -------- Экипировка / Вес / уровень --------
-        [Header("Экипировка / Вес")]
-        [Min(0)] public int weight = 0;
-        [Min(0)] public int minCombatLevel = 0;
-
         // -------- Экономика / Склад --------
         [Header("Экономика / Склад")]
-        [Min(0)] public long priceGold = 0;
-        [Min(0)] public int durability = 0;
-        [Min(0)] public int stockCurrent = 0;
-        [Min(0)] public int stockMax = 0;
+        [Min(0)] public long priceGold   = 0;
+        [Min(0)] public int  durability  = 0;
+        [Min(0)] public int  stockCurrent = 0;
+        [Min(0)] public int  stockMax     = 0;
 
         // -------- Подсказка для UI --------
         public string GetSlotHint()
@@ -77,15 +83,19 @@ namespace PandaMafia.Data.Weapons
 #if UNITY_EDITOR
         private void OnValidate()
         {
-            if (damageMax < damageMin) damageMax = damageMin;
-            if (shotsPerTurn < 1) shotsPerTurn = 1;
-            if (hitChancePercent < 0) hitChancePercent = 0;
-            if (hitChancePercent > 100) hitChancePercent = 100;
-            if (stockCurrent > stockMax && stockMax > 0) stockCurrent = stockMax;
+            // защита от мусора
+            shotsPerTurn = Mathf.Max(1, shotsPerTurn);
+            baseHitChance = Mathf.Clamp01(baseHitChance);
 
-            // Если displayName пуст — показываем имя ассета
+            if (stockMax > 0 && stockCurrent > stockMax)
+                stockCurrent = stockMax;
+
             displayName = string.IsNullOrWhiteSpace(displayName) ? name : displayName.Trim();
             description = description?.Trim();
+
+            // гарантируем корректный порядок границ дальности
+            if (rangeTier2 < effectiveRange) rangeTier2 = effectiveRange;
+            if (rangeTier3 < rangeTier2)     rangeTier3 = rangeTier2;
         }
 #endif
     }

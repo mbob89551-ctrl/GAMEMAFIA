@@ -36,6 +36,22 @@ namespace PandaMafia.Data.Weapons
             }
         }
 
+                // Вернуть оружие по его строковому id (или null, если не нашли).
+        public WeaponData GetById(string weaponId)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId)) return null;
+            if (allWeapons == null) return null;
+
+            foreach (var w in allWeapons)
+                if (w != null && w.id == weaponId)
+                    return w;
+
+            return null;
+        }
+
+
+
+
         /// <summary>Найти оружие по строковому id. Вернет null, если не найдено.</summary>
         public WeaponData FindById(string id)
         {

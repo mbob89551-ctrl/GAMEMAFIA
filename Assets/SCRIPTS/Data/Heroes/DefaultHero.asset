@@ -21,10 +21,10 @@ MonoBehaviour:
     Accuracy: 10
   startLevel: 0
   startXp: 0
-  unspentAttributePoints: 0
+  unspentAttributePoints: 3
   startLives: 12
   startEnergy: 100
   levelProgression: {fileID: 11400000, guid: 89bb6db7abb842646ba9285f21624eb5, type: 2}
-  statRules: {fileID: 11400000, guid: 527abf25e09f7274b88b51b60b0c7abe, type: 2}
+  statRules: {fileID: 0}
   gameRules: {fileID: 11400000, guid: 11724b0c3ce1dff4f8800a15bae0f036, type: 2}
   weaponSkillTracks: []

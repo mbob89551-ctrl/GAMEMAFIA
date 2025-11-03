@@ -1,13 +1,10 @@
 // =======================================================
 // PlayerData — "живое" состояние игрока во время игры.
 // НЕ ScriptableObject. Создаётся из HeroData.
-//
-// Что умеет:
-// - Текущие атрибуты, HP/энергия/XP/уровень/голда.
-// - Инвентарь оружия (список ID).
-// - Экипировка на две руки через ID (+ разрешение в WeaponData).
-// - Проверки допуска в PvP/PvE.
-// - Простые сохранения в PlayerPrefs (для локального теста).
+// - Атрибуты/уровень/XP/очки
+// - HP/Энергия
+// - Инвентарь по ID + экип на руки
+// - Простые сохранения в PlayerPrefs (локальный тест)
 // =======================================================
 using System;
 using System.Collections.Generic;
@@ -25,7 +22,7 @@ namespace PandaMafia.Runtime.Player
     {
         // ---- Ссылки на правила/таблицы ----
         private readonly LevelProgression _levels;
-        private readonly StatRules _stats;
+        private readonly CombatStats _stats;
         private readonly GameRules _rules;
 
         // ---- База/атрибуты ----
@@ -41,16 +38,20 @@ namespace PandaMafia.Runtime.Player
         // ---- Валюта ----
         public long Gold;
 
-        // ---- Экипировка (разрешённые объекты) ----
+        // ---- Экип (ссылки) ----
         public WeaponData LeftHandWeapon;
         public WeaponData RightHandWeapon;
 
-        // ---- Инвентарь/экипировка по ID (для сохранений) ----
+        // ---- Инвентарь/экип по ID ----
         public readonly List<string> InventoryWeaponIds = new();
         public string RightHandWeaponId = null;
         public string LeftHandWeaponId  = null;
 
-        private const string SaveKey = "pm_player_save_v1";
+        // ====== НАСТРОЙКА HP ======
+        public const int HpPerHealthPoint = 6; // 1 Health = 6 HP
+
+        // Ключ сохранения
+        private const string SaveKey = "pm_player_save_v3";
 
         // ---------- Конструктор ----------
         public PlayerData(HeroData hero)
@@ -59,35 +60,43 @@ namespace PandaMafia.Runtime.Player
             _stats  = hero.statRules;
             _rules  = hero.gameRules;
 
-            Attributes             = hero.baseAttributes;
-            Level                  = Mathf.Max(0, hero.startLevel);
-            Xp                     = Math.Max(0, hero.startXp);
+            Attributes = hero.baseAttributes;
+            Level   = Mathf.Max(0, hero.startLevel);
+            Xp      = Math.Max(0, hero.startXp);
             UnspentAttributePoints = Mathf.Max(0, hero.unspentAttributePoints);
 
             CurrentEnergy = Mathf.Max(0, hero.startEnergy);
-            CurrentHp     = Mathf.Clamp(hero.startLives, 0, GetMaxHp());
+
+            // HP считаем только из статов (полные HP на старте)
+            CurrentHp = GetMaxHp();
         }
 
         // ---------- Производные ----------
-        public int   GetMaxHp()                    => _stats.GetMaxHp(Attributes.Health);
-        public float GetMaxCarryWeight()           => _stats.GetMaxCarryWeight(Attributes.Strength);
-        public float GetAccuracyBonus()            => _stats.GetAccuracyBonus(Attributes.Accuracy);
-        public float GetIncomingDamageMultiplier() => _stats.GetIncomingDamageMultiplier(Attributes.Stamina);
+        public int   GetMaxHp()                     => Mathf.Max(0, Attributes.Health * HpPerHealthPoint);
+        public float GetMaxCarryWeight()            => _stats.GetMaxCarryWeight(Attributes.Strength);
+        public float GetAccuracyBonus()             => _stats.GetAccuracyBonus(Attributes.Accuracy);
+        public float GetIncomingDamageMultiplier()  => _stats.GetIncomingDamageMultiplier(Attributes.Stamina);
 
         // ---------- Уровни/XP ----------
+        // ЕДИНСТВЕННАЯ версия AddXp (устраняет CS0111)
         public void AddXp(long amount)
         {
             if (amount <= 0) return;
             Xp += amount;
 
-            while (_levels.TryGetLevel(Level + 1, out var next))
+            while (_levels != null && _levels.TryGetLevel(Level + 1, out var next))
             {
                 long totalToNext = _levels.GetTotalXpToReachLevel(Level + 1);
                 if (Xp < totalToNext) break;
 
                 Level += 1;
-                Gold  += next.goldReward;
+
+                // Награды за уровень
+                Gold += next.goldReward;
                 UnspentAttributePoints += next.attributePoints;
+
+                // +1 единица текущего HP за ап (не атрибут, верх ограничен MaxHP)
+                CurrentHp = Mathf.Min(GetMaxHp(), CurrentHp + 1);
             }
         }
 
@@ -206,9 +215,9 @@ namespace PandaMafia.Runtime.Player
         private class SaveModel
         {
             public long gold;
-            public int level;
+            public int  level;
             public long xp;
-            public int unspent;
+            public int  unspent;
 
             public AttributeSet attrs;
             public int hp;
@@ -280,7 +289,7 @@ namespace PandaMafia.Runtime.Player
             if (!string.IsNullOrEmpty(RightHandWeaponId))
                 RightHandWeapon = catalog.FindById(RightHandWeaponId);
             if (!string.IsNullOrEmpty(LeftHandWeaponId))
-                LeftHandWeapon = catalog.FindById(LeftHandWeaponId);
+                LeftHandWeapon  = catalog.FindById(LeftHandWeaponId);
 
             // если двуручное — продублируем
             if (RightHandWeapon != null && RightHandWeapon.handling == HandlingType.TwoHand)
@@ -292,50 +301,169 @@ namespace PandaMafia.Runtime.Player
         public void AddToInventory(string weaponId)
         {
             if (string.IsNullOrWhiteSpace(weaponId)) return;
-            if (!InventoryWeaponIds.Contains(weaponId))
-                InventoryWeaponIds.Add(weaponId);
+            InventoryWeaponIds.Add(weaponId);
         }
 
-        public bool EquipRightById(string weaponId, WeaponData resolved)
+        // --- Снятие ---
+        public bool UnequipRight()
         {
-            if (string.IsNullOrWhiteSpace(weaponId) || resolved == null) return false;
-            if (!InventoryWeaponIds.Contains(weaponId)) return false;
-            if (!CanEquip(resolved, HandSlot.Right)) return false;
-
-            if (resolved.handling == HandlingType.OneHand)
-            {
-                RightHandWeapon   = resolved;
-                RightHandWeaponId = weaponId;
-            }
-            else
-            {
-                RightHandWeapon   = resolved;
-                LeftHandWeapon    = resolved;
-                RightHandWeaponId = weaponId;
-                LeftHandWeaponId  = weaponId;
-            }
+            if (string.IsNullOrEmpty(RightHandWeaponId)) return false;
+            InventoryWeaponIds.Add(RightHandWeaponId);
+            RightHandWeaponId = string.Empty;
             return true;
         }
 
-        public bool EquipLeftById(string weaponId, WeaponData resolved)
+        public bool UnequipLeft()
         {
-            if (string.IsNullOrWhiteSpace(weaponId) || resolved == null) return false;
-            if (!InventoryWeaponIds.Contains(weaponId)) return false;
-            if (!CanEquip(resolved, HandSlot.Left)) return false;
+            if (string.IsNullOrEmpty(LeftHandWeaponId)) return false;
+            InventoryWeaponIds.Add(LeftHandWeaponId);
+            LeftHandWeaponId = string.Empty;
+            return true;
+        }
 
-            if (resolved.handling == HandlingType.OneHand)
-            {
-                LeftHandWeapon   = resolved;
+        // Удобные геттеры
+        public WeaponData GetEquippedRight(WeaponCatalog catalog)
+        {
+            if (string.IsNullOrEmpty(RightHandWeaponId) || catalog == null) return null;
+            return catalog.FindById(RightHandWeaponId);
+        }
+        public WeaponData GetEquippedLeft(WeaponCatalog catalog)
+        {
+            if (string.IsNullOrEmpty(LeftHandWeaponId) || catalog == null) return null;
+            return catalog.FindById(LeftHandWeaponId);
+        }
+
+        // --- Helpers инвентаря ---
+        public int CountInInventory(string weaponId)
+        {
+            if (string.IsNullOrEmpty(weaponId) || InventoryWeaponIds == null) return 0;
+            int c = 0;
+            for (int i = 0; i < InventoryWeaponIds.Count; i++)
+                if (InventoryWeaponIds[i] == weaponId) c++;
+            return c;
+        }
+
+        public bool RemoveOneFromInventory(string weaponId)
+        {
+            if (string.IsNullOrEmpty(weaponId) || InventoryWeaponIds == null) return false;
+            var idx = InventoryWeaponIds.IndexOf(weaponId);
+            if (idx < 0) return false;
+            InventoryWeaponIds.RemoveAt(idx);
+            return true;
+        }
+
+        public void AddOneToInventory(string weaponId)
+        {
+            if (string.IsNullOrEmpty(weaponId)) return;
+            InventoryWeaponIds.Add(weaponId);
+        }
+
+        // --- EQUIP с учётом копий ---
+        public bool EquipRightById(string weaponId, WeaponData weaponData = null)
+        {
+            if (string.IsNullOrEmpty(weaponId)) return false;
+
+            bool sameAsLeft = LeftHandWeaponId == weaponId;
+            int copies = CountInInventory(weaponId);
+            if (sameAsLeft && copies <= 0) return false;
+
+            string prev = RightHandWeaponId;
+            if (prev == weaponId) return false;
+
+            if (!RemoveOneFromInventory(weaponId)) return false;
+
+            if (!string.IsNullOrEmpty(prev)) AddOneToInventory(prev);
+
+            RightHandWeaponId = weaponId;
+
+            if (weaponData != null && weaponData.handling == HandlingType.TwoHand)
                 LeftHandWeaponId = weaponId;
-            }
-            else
-            {
-                LeftHandWeapon   = resolved;
-                RightHandWeapon  = resolved;
-                LeftHandWeaponId  = weaponId;
-                RightHandWeaponId = weaponId;
-            }
+
             return true;
+        }
+
+        public bool EquipLeftById(string weaponId, WeaponData weaponData = null)
+        {
+            if (string.IsNullOrEmpty(weaponId)) return false;
+
+            bool sameAsRight = RightHandWeaponId == weaponId;
+            int copies = CountInInventory(weaponId);
+            if (sameAsRight && copies <= 0) return false;
+
+            string prev = LeftHandWeaponId;
+            if (prev == weaponId) return false;
+
+            if (!RemoveOneFromInventory(weaponId)) return false;
+
+            if (!string.IsNullOrEmpty(prev)) AddOneToInventory(prev);
+
+            LeftHandWeaponId = weaponId;
+
+            if (weaponData != null && weaponData.handling == HandlingType.TwoHand)
+                RightHandWeaponId = weaponId;
+
+            return true;
+        }
+
+        // === Трата поинтов на атрибуты ===
+        public bool TrySpendPointOn(StatType stat)
+        {
+            if (UnspentAttributePoints <= 0) return false;
+
+            switch (stat)
+            {
+                case StatType.Strength:
+                    Attributes.Strength += 1;
+                    break;
+                case StatType.Stamina:
+                    Attributes.Stamina  += 1;
+                    break;
+                case StatType.Health:
+                    Attributes.Health   += 1;
+                    CurrentHp += HpPerHealthPoint; // +6 текущих HP
+                    CurrentHp  = Mathf.Min(CurrentHp, GetMaxHp());
+                    break;
+                case StatType.Accuracy:
+                    Attributes.Accuracy += 1;
+                    break;
+                default:
+                    return false;
+            }
+
+            UnspentAttributePoints -= 1;
+            return true;
+        }
+
+        // === Прогресс до следующего уровня (для UI) ===
+        public (int level, long xp, long xpToNext, float progress) GetLevelProgress()
+        {
+            if (_levels == null) return (Level, Xp, 1, 1f);
+
+            int nextLevel = Level + 1;
+            long totalToNext    = _levels.GetTotalXpToReachLevel(nextLevel);
+            long totalToCurrent = _levels.GetTotalXpToReachLevel(Level);
+
+            long gainedThisLevel = Mathf.Max(0, (int)(Xp - totalToCurrent));
+            long span            = Mathf.Max(1, (int)(totalToNext - totalToCurrent));
+            float p = Mathf.Clamp01((float)gainedThisLevel / span);
+
+            return (Level, Xp, totalToNext, p);
+        }
+
+        // === XP за бой ===
+        public void AddBattleXp(long damageDone, int enemyLevel)
+        {
+            if (damageDone <= 0) return;
+
+            // База: 50% при одинаковых уровнях
+            float factor = 0.5f;
+            int delta = enemyLevel - Level;
+            if (delta > 0)      factor += 0.05f * delta; // +5% за уровень врага
+            else if (delta < 0) factor += 0.10f * delta; // -10% за уровень (delta отриц.)
+
+            factor = Mathf.Clamp(factor, 0.1f, 2.0f);
+            long gain = (long)Mathf.Round(damageDone * factor);
+            AddXp(gain);
         }
     }
 }

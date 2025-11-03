@@ -1,7 +1,16 @@
 // =======================================================
-// EquipmentItemUI — один элемент списка инвентаря оружия.
-// Показывает иконку + имя и даёт две кнопки: Equip Right / Equip Left.
-// НИКАКОЙ игровой логики: только вызывает методы PlayerManager.
+// EquipmentItemUI — один элемент списка инвентаря.
+// Показывает иконку + имя и ОДНУ кнопку "Equip".
+// Кнопка вызывает PlayerManager.TryEquipAuto(weapon).
+//
+// ССЫЛКИ В ПРЕФАБЕ:
+// - Icon       → дочерний Image с иконкой.
+// - Name Tmp   → дочерний TextMeshProUGUI (если используешь TMP).
+// - Name Legacy→ обычный Text (если НЕ используешь TMP).
+// - Equip Btn  → дочерняя кнопка "Equip".
+//
+// Примечание: для совместимости есть две перегрузки Init(...),
+// т.к. разные версии кода могли вызывать в разном порядке.
 // =======================================================
 
 using UnityEngine;
@@ -22,57 +31,56 @@ namespace PandaMafia.Runtime.UI.Equipment
 
 #if TMP_PRESENT
         public TMP_Text nameTmp;
-#else
-        public Text nameLegacy;
 #endif
+        public Text nameLegacy;
 
-        public Button equipRightBtn;
-        public Button equipLeftBtn;
+        public Button equipBtn;
 
-        // ---- runtime ----
+        // --- runtime ---
         private WeaponData _weapon;
         private PlayerManager _pm;
 
-        /// <summary>Инициализация элемента списка.</summary>
+        // Перегрузка №1 (weapon, pm)
         public void Init(WeaponData weapon, PlayerManager pm)
         {
             _weapon = weapon;
             _pm     = pm;
+            Apply();
+        }
 
+        // Перегрузка №2 (pm, weapon) — на случай другого порядка аргументов
+        public void Init(PlayerManager pm, WeaponData weapon)
+        {
+            _weapon = weapon;
+            _pm     = pm;
+            Apply();
+        }
+
+        // Общая настройка UI + подписка на кнопку
+        private void Apply()
+        {
             // Иконка
             if (icon)
             {
-                // Если отдельной иконки нет — возьмём правый/левый спрайт как fallback.
-                var spr = weapon?.rightHandSprite ?? weapon?.leftHandSprite;
+                var spr = _weapon?.rightHandSprite ?? _weapon?.leftHandSprite;
                 icon.enabled = spr != null;
                 icon.sprite  = spr;
             }
 
             // Имя
 #if TMP_PRESENT
-            if (nameTmp) nameTmp.text = weapon ? weapon.displayName : "-";
-#else
-            if (nameLegacy) nameLegacy.text = weapon ? weapon.displayName : "-";
+            if (nameTmp) nameTmp.text = _weapon ? _weapon.displayName : "-";
 #endif
+            if (nameLegacy) nameLegacy.text = _weapon ? _weapon.displayName : "-";
 
-            // Подписки на кнопки
-            if (equipRightBtn)
+            // Кнопка Equip
+            if (equipBtn)
             {
-                equipRightBtn.onClick.RemoveAllListeners();
-                equipRightBtn.onClick.AddListener(() =>
+                equipBtn.onClick.RemoveAllListeners();
+                equipBtn.onClick.AddListener(() =>
                 {
                     if (_pm != null && _weapon != null)
-                        _pm.TryEquipRight(_weapon);
-                });
-            }
-
-            if (equipLeftBtn)
-            {
-                equipLeftBtn.onClick.RemoveAllListeners();
-                equipLeftBtn.onClick.AddListener(() =>
-                {
-                    if (_pm != null && _weapon != null)
-                        _pm.TryEquipLeft(_weapon);
+                        _pm.TryEquipAuto(_weapon);     // одна кнопка — авто-экип
                 });
             }
         }

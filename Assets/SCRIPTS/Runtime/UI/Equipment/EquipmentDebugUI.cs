@@ -1,95 +1,102 @@
 // =======================================================
-// EquipmentDebugUI — простой список оружия из инвентаря игрока.
-// Создаёт элементы (EquipmentItemUI) в Content ScrollView.
-// Требуется для мини-экрана EQUIPMENT.
+// EquipmentDebugUI — список оружия игрока в панели Equipment.
+// Строит элементы из инвентаря и даёт кнопку авто-экипа.
+// Безопасен к незаполненным ссылкам: вместо падения пишет предупреждение.
 // =======================================================
-
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using PandaMafia.Runtime.Player;
 using PandaMafia.Data.Weapons;
 
-#if TMP_PRESENT
-using TMPro;
-#endif
-
 namespace PandaMafia.Runtime.UI.Equipment
 {
     public class EquipmentDebugUI : MonoBehaviour
     {
         [Header("Ссылки")]
-        [Tooltip("PlayerManager со сцены (Canvas/HUD/PANDA/PlayerManager).")]
         public PlayerManager playerManager;
-
-        [Tooltip("Каталог WeaponData. Можно оставить пустым — возьмём из PlayerManager.")]
         public WeaponCatalog weaponCatalog;
-
-        [Tooltip("Контейнер ScrollView: Scroll View/Viewport/Content.")]
         public RectTransform content;
-
-        [Tooltip("Префаб элемента списка (с компонентом EquipmentItemUI).")]
         public EquipmentItemUI itemPrefab;
 
         [Header("Заголовок (опционально)")]
-#if TMP_PRESENT
-        public TMP_Text titleTmp;
-#else
+        public TMPro.TMP_Text titleTmp;
         public Text titleLegacy;
-#endif
 
-        private void OnEnable() => Refresh();
-        private void Start()    => Refresh();
-
-        public void Refresh()
+        void Awake()
         {
-            // --- PlayerManager ---
-            if (playerManager == null)
-            {
+            // Авто-поиск, если забыли назначить
+            if (!playerManager)
 #if UNITY_2023_1_OR_NEWER
                 playerManager = FindFirstObjectByType<PlayerManager>();
 #else
                 playerManager = FindObjectOfType<PlayerManager>();
 #endif
-            }
-            if (playerManager == null || playerManager.Player == null) return;
-
-            var player = playerManager.Player;  // <-- НЕЛЬЗЯ писать "!player"
-
-            // --- Catalog ---
-            if (weaponCatalog == null)
+            if (!weaponCatalog && playerManager)
                 weaponCatalog = playerManager.weaponCatalog;
+        }
 
-            if (weaponCatalog == null || content == null || itemPrefab == null)
-                return;
+        void OnEnable()
+        {
+            Build();
+        }
 
-            // Очистим контент
-            foreach (Transform child in content)
-                Destroy(child.gameObject);
-
-            // Вытащим id из инвентаря игрока
-            var ids = player.InventoryWeaponIds;  // список строковых id
-            int count = ids != null ? ids.Count : 0;
-
-            // Заголовок (опционально)
-#if TMP_PRESENT
-            if (titleTmp) titleTmp.text = $"Inventory ({count})";
-#else
-            if (titleLegacy) titleLegacy.text = $"Inventory ({count})";
-#endif
-
-            if (count == 0) return;
-
-            // Создаём элементы
-            for (int i = 0; i < ids.Count; i++)
+        public void Build()
+        {
+            // Жёсткая проверка обязательных ссылок
+            if (!playerManager || !content || !itemPrefab)
             {
-                var id = ids[i];
-                var w  = weaponCatalog.FindById(id);
-                if (w == null) continue;
+                Debug.LogWarning("[EquipmentDebugUI] Заполните ссылки (PlayerManager, Content, ItemPrefab).");
+                return;
+            }
+            if (!weaponCatalog)
+            {
+                Debug.LogWarning("[EquipmentDebugUI] WeaponCatalog не назначен. Возьму из PlayerManager, если есть.");
+                weaponCatalog = playerManager.weaponCatalog;
+                if (!weaponCatalog) return;
+            }
+
+            // Очистка контейнера
+            for (int i = content.childCount - 1; i >= 0; i--)
+                Destroy(content.GetChild(i).gameObject);
+
+            // Обновим заголовок (если надо)
+            var count = playerManager.Player?.InventoryWeaponIds?.Count ?? 0;
+            if (titleTmp) titleTmp.text = $"Inventory: {count}";
+            if (titleLegacy) titleLegacy.text = $"Inventory: {count}";
+
+            if (count == 0)
+            {
+                // Нечего выводить — но это не ошибка
+                return;
+            }
+
+            // Построение списка из инвентаря
+            foreach (var id in playerManager.Player.InventoryWeaponIds)
+            {
+                if (string.IsNullOrWhiteSpace(id)) continue;
+
+                var weapon = weaponCatalog.GetById(id) ?? weaponCatalog.FindById(id);
+                if (!weapon) continue; // если вдруг id нет в каталоге — пропускаем
 
                 var item = Instantiate(itemPrefab, content);
-                item.Init(w, playerManager);
+                // Поддержка одной кнопки авто-экипа или старого варианта с правой/левой
+                if (item.TryGetComponent<EquipmentItemUI>(out var ui))
+                {
+                    // Если у тебя в EquipmentItemUI есть InitAuto — зови его, иначе Init
+                    var initAuto = ui.GetType().GetMethod("InitAuto");
+                    if (initAuto != null)
+                        initAuto.Invoke(ui, new object[] { weapon, playerManager });
+                    else
+                        ui.Init(weapon, playerManager);
+                }
             }
         }
+                public void Rebuild()
+        {
+            // у тебя уже есть метод Build(), который строит список — просто переиспользуем.
+            Build();
+        }
+
     }
 }

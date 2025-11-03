@@ -49,7 +49,7 @@ namespace PandaMafia.Data.Heroes
 
         [Header("Ссылки на правила/таблицы (заполни ассетами)")]
         public LevelProgression levelProgression; // твой LevelProgression.asset
-        public StatRules statRules;               // твой StatRules.asset
+        public CombatStats statRules;               // твой StatRules.asset
         public GameRules gameRules;               // твой GameRules.asset
 
         [Header("Дорожки навыков владения оружием (опционально)")]

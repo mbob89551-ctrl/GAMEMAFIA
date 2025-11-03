@@ -31,7 +31,7 @@ MonoBehaviour:
     value: 0
   weight: 1
   minCombatLevel: 0
-  priceGold: 400
+  priceGold: 20
   durability: 0
   stockCurrent: 0
   stockMax: 0
