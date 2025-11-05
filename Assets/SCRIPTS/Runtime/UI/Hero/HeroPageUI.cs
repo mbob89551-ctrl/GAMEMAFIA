@@ -8,6 +8,7 @@ namespace PandaMafia.Runtime.UI.Hero
 {
     /// <summary>
     /// Страница HERO: уровень, XP-бар, HP, атрибуты и кнопки +.
+    /// Показывает также переносимый вес (Carry: equipped / cap).
     /// </summary>
     public class HeroPageUI : MonoBehaviour
     {
@@ -25,7 +26,10 @@ namespace PandaMafia.Runtime.UI.Hero
 
         [Header("HP")]
         [SerializeField] private TextMeshProUGUI hpTmp;
-        [SerializeField] private Text            hpLegacy;
+        [SerializeField] private Text hpLegacy;
+
+        [Header("Carry weight")]
+        [SerializeField] private TextMeshProUGUI carryTmp;    // "Carry: 3 / 10"
 
         [Header("Attributes (values)")]
         [SerializeField] private TextMeshProUGUI strengthTmp;
@@ -103,6 +107,14 @@ namespace PandaMafia.Runtime.UI.Hero
             SetPlusActive(healthPlus,   hasPoints);
             SetPlusActive(staminaPlus,  hasPoints);
             SetPlusActive(accuracyPlus, hasPoints);
+
+            // --- Carry weight ---
+            if (carryTmp && playerManager)
+            {
+                int equipped = p.GetEquippedWeight(playerManager.weaponCatalog);
+                int cap = Mathf.RoundToInt(p.GetMaxCarryWeight());
+                carryTmp.text = $"Carry: {equipped} / {cap}";
+            }
         }
 
         private void SetPlusActive(Button btn, bool active)

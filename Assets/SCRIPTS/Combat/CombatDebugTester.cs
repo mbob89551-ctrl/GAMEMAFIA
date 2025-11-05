@@ -1,78 +1,67 @@
 // =======================================================
-// CombatDebugTester — мини-тестер залпа из CombatMath.
-// В инспекторе задай: Rules (CombatStats) и Weapon (WeaponData).
-// Нажми Play → в контекст-меню компонента выбери Fire Test Burst.
-// Скрипт сам отлавливает частые ошибки и пишет понятные логи.
+// CombatDebugTester — мини-тестер залпа для инспектора.
+// Никакого ввода с клавиатуры. Запусти через контекст-меню
+// на компоненте: ••• -> Test Burst  (или вызовется в Start)
 // =======================================================
 using UnityEngine;
-using PandaMafia.Data.Weapons;
-using PandaMafia.Runtime.Combat;   // BodyPart, CombatMath
-using PandaMafia.Data.Shared;      // CombatStats
+using PandaMafia.Data.Shared;   // CombatStats
+using PandaMafia.Data.Weapons;  // WeaponData
 
-[DisallowMultipleComponent]
-public class CombatDebugTester : MonoBehaviour
+namespace PandaMafia.Runtime.Combat
 {
-    [Header("Data")]
-    public CombatStats rules;      // <- перетащи CombatStats.asset
-    public WeaponData  weapon;     // <- перетащи любой WeaponData (например, пистолет)
-
-    [Header("Shooter / Target")]
-    [Min(0)] public int shooterAccuracy = 10;
-    [Min(0)] public int targetStamina   = 0;
-
-    [Header("Geometry")]
-    [Min(0)] public float distance = 5f;
-    public Vector2 aimDir   = new Vector2(1, 0);
-    public Vector2 dodgeDir = new Vector2(-1, 0);
-    [Range(0f,1f)] public float dodgeStrength01 = 0f;
-
-    [Header("Debug")]
-    public int randomSeed = 12345;
-
-    // Быстрый самотест на корректность ссылок/данных
-    bool Validate(out string reason)
+    public class CombatDebugTester : MonoBehaviour
     {
-        if (rules == null) { reason = "Rules (CombatStats) не задан."; return false; }
-        if (weapon == null) { reason = "Weapon (WeaponData) не задан."; return false; }
+        [Header("Data")]
+        public CombatStats rules;
+        public WeaponData  weapon;
 
-        if (weapon.shotsPerTurn <= 0) { reason = $"У '{weapon.name}' shotsPerTurn <= 0"; return false; }
-        if (weapon.baseHitChance < 0f || weapon.baseHitChance > 1f)
-        {
-            reason = $"У '{weapon.name}' baseHitChance вне 0..1";
-            return false;
-        }
-        reason = null;
-        return true;
-    }
+        [Header("Shooter / Target")]
+        [Min(0)] public int shooterAccuracy = 10;
+        [Min(0)] public int targetStamina   = 0;
 
-    [ContextMenu("Fire Test Burst")]
-    void FireTestBurst()
-    {
-        if (!Validate(out var why))
+        [Header("Geometry")]
+        [Min(0)] public float distance = 5f;
+        public Vector2 aimDir   = Vector2.right;
+        public Vector2 dodgeDir = Vector2.left;
+
+        [Header("Debug")]
+        public int randomSeed = 12345;
+
+        private System.Random _rng;
+
+        private void Awake()
         {
-            Debug.LogError($"[CombatDebugTester] Нельзя выполнить тест: {why}", this);
-            return;
+            _rng = new System.Random(randomSeed);
         }
 
-        var rng = new System.Random(System.Environment.TickCount);
+        private void Start()
+        {
+            // Один прогон при старте, чтобы увидеть лог
+            TestBurst();
+        }
 
+        [ContextMenu("Test Burst")]
+        public void TestBurst()
+        {
+            if (rules == null || weapon == null)
+            {
+                Debug.LogWarning("[CombatDebugTester] Assign Rules (CombatStats) and Weapon.");
+                return;
+            }
 
-        var result = CombatMath.RollBurst(
-            weapon,
-            rules,
-            shooterAccuracy,
-            targetStamina,
-            distance,
-            aimDir,
-            dodgeDir,
-            dodgeStrength01,
-            rng
-        );
+            var res = CombatMath.FireBurst(
+                rules,
+                weapon,
+                shooterAccuracy,
+                distance,
+                aimDir,
+                dodgeDir,
+                targetStamina,
+                _rng
+            );
 
-        Debug.Log(
-            $"[Burst] weapon={weapon.name}  shots={result.shots}  hits={result.hits}  " +
-            $"dmg={result.totalDamage}  (head={result.headHits}, torso={result.torsoHits}, legs={result.legsHits})",
-            this
-        );
+            Debug.Log($"[Burst] weapon={weapon.displayName}  shots={res.shots}  hits={res.hits}  dmg={res.damageTotal} " +
+                      $"(head={res.headHits}, torso={res.torsoHits}, legs={res.legHits})");
+        }
     }
 }

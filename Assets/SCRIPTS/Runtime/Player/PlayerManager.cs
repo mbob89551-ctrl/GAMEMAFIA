@@ -138,51 +138,212 @@ namespace PandaMafia.Runtime.Player
         // EQUIPMENT — экип/снятие (две формы: по Id и по WeaponData)
         // ======================================================================
 
-        // -------- Эквип по строковому id (удобно вызывать из UI списка инвентаря) --------
+        // === ВСПОМОГАТЕЛЬНОЕ: текущий вес экипа ===
+        private int GetCurrentCarryWeight()
+        {
+            int w = 0;
+            var r = Player?.GetEquippedRight(weaponCatalog);
+            var l = Player?.GetEquippedLeft(weaponCatalog);
+            if (r) w += Mathf.Max(0, r.weight);
+            if (l && l != r) w += Mathf.Max(0, l.weight);
+            return w;
+        }
 
+        // Пояснение причины отказа (для лога)
+        private string ExplainEquipFailure(WeaponData w, PandaMafia.Runtime.Player.HandSlot hand)
+        {
+            if (w == null) return "weapon is NULL";
+
+            // Требования
+            if (!Player.MeetsWeaponRequirements(w)) return "requirements not met";
+
+            // Вес
+            int maxCarry = Mathf.RoundToInt(Player.GetMaxCarryWeight());
+            int newWeight = GetCurrentCarryWeight();
+            // если в этот слот уже что-то надето, учтем «замену»
+            var replacing = hand == PandaMafia.Runtime.Player.HandSlot.Right
+                ? Player.GetEquippedRight(weaponCatalog)
+                : Player.GetEquippedLeft(weaponCatalog);
+            if (replacing) newWeight -= Mathf.Max(0, replacing.weight);
+
+            newWeight += Mathf.Max(0, w.weight);
+            if (newWeight > maxCarry) return $"carry limit: {newWeight}/{maxCarry}";
+
+            // Инвентарь (для EquipById сценариев)
+            if (!string.IsNullOrEmpty(w.id))
+            {
+                int copies = Player.CountInInventory(w.id);
+                bool sameAsOtherHand =
+                    (hand == PandaMafia.Runtime.Player.HandSlot.Right && Player.LeftHandWeaponId == w.id) ||
+                    (hand == PandaMafia.Runtime.Player.HandSlot.Left  && Player.RightHandWeaponId == w.id);
+
+                if (sameAsOtherHand && copies <= 0) return "no copy in inventory for second hand";
+                if (!sameAsOtherHand && copies <= 0 && (Player.RightHandWeaponId != w.id && Player.LeftHandWeaponId != w.id))
+                    return "no item in inventory";
+            }
+
+            return "unknown reason";
+        }
+
+        // -------- Эквип по ID (правый) --------
         public bool TryEquipRightById(string id)
         {
             if (string.IsNullOrEmpty(id)) return false;
-            if (!Player.EquipRightById(id)) return false;
+            var w = weaponCatalog ? weaponCatalog.FindById(id) : null;
+            if (w == null) { Debug.LogWarning("[Equip] RightById: weapon not found: " + id); return false; }
+
+            // вес
+            int maxCarry = Mathf.RoundToInt(Player.GetMaxCarryWeight());
+            int newWeight = GetCurrentCarryWeight();
+            var replacing = Player.GetEquippedRight(weaponCatalog);
+            if (replacing) newWeight -= Mathf.Max(0, replacing.weight);
+            newWeight += Mathf.Max(0, w.weight);
+            if (newWeight > maxCarry) { Debug.Log($"[Equip] DENIED (right): carry {newWeight}/{maxCarry}"); return false; }
+
+            if (!Player.MeetsWeaponRequirements(w)) { Debug.Log("[Equip] DENIED (right): requirements"); return false; }
+
+            if (!Player.EquipRightById(id, w))
+            {
+                Debug.Log("[Equip] DENIED (right): " + ExplainEquipFailure(w, PandaMafia.Runtime.Player.HandSlot.Right));
+                return false;
+            }
 
             Player.ResolveEquipped(weaponCatalog);
             Player.Save();
             NotifyEquipmentChanged();
+            Debug.Log($"[Equip] OK right: {w.displayName}  carry={GetCurrentCarryWeight()}/{maxCarry}");
             return true;
         }
 
+        // -------- Эквип по ID (левый) --------
         public bool TryEquipLeftById(string id)
         {
             if (string.IsNullOrEmpty(id)) return false;
-            if (!Player.EquipLeftById(id)) return false;
+            var w = weaponCatalog ? weaponCatalog.FindById(id) : null;
+            if (w == null) { Debug.LogWarning("[Equip] LeftById: weapon not found: " + id); return false; }
+
+            // вес
+            int maxCarry = Mathf.RoundToInt(Player.GetMaxCarryWeight());
+            int newWeight = GetCurrentCarryWeight();
+            var replacing = Player.GetEquippedLeft(weaponCatalog);
+            if (replacing) newWeight -= Mathf.Max(0, replacing.weight);
+            newWeight += Mathf.Max(0, w.weight);
+            if (newWeight > maxCarry) { Debug.Log($"[Equip] DENIED (left): carry {newWeight}/{maxCarry}"); return false; }
+
+            if (!Player.MeetsWeaponRequirements(w)) { Debug.Log("[Equip] DENIED (left): requirements"); return false; }
+
+            if (!Player.EquipLeftById(id, w))
+            {
+                Debug.Log("[Equip] DENIED (left): " + ExplainEquipFailure(w, PandaMafia.Runtime.Player.HandSlot.Left));
+                return false;
+            }
 
             Player.ResolveEquipped(weaponCatalog);
             Player.Save();
             NotifyEquipmentChanged();
+            Debug.Log($"[Equip] OK left: {w.displayName}  carry={GetCurrentCarryWeight()}/{maxCarry}");
             return true;
         }
 
-        // -------- Эквип по WeaponData (когда уже есть ссылка на ассет) --------
-
-        public bool TryEquipRight(WeaponData weapon)
+        // -------- Эквип по ссылке (правый) --------
+        public bool TryEquipRight(WeaponData w)
         {
-            if (weapon == null) return false;
-            if (!Player.EquipRightById(weapon.id, weapon)) return false;
+            if (w == null) return false;
+
+            int maxCarry = Mathf.RoundToInt(Player.GetMaxCarryWeight());
+            int newWeight = GetCurrentCarryWeight();
+            var replacing = Player.GetEquippedRight(weaponCatalog);
+            if (replacing) newWeight -= Mathf.Max(0, replacing.weight);
+            newWeight += Mathf.Max(0, w.weight);
+            if (newWeight > maxCarry) { Debug.Log($"[Equip] DENIED (right): carry {newWeight}/{maxCarry}"); return false; }
+
+            if (!Player.MeetsWeaponRequirements(w)) { Debug.Log("[Equip] DENIED (right): requirements"); return false; }
+
+            if (!Player.EquipRightById(w.id, w))
+            {
+                Debug.Log("[Equip] DENIED (right): " + ExplainEquipFailure(w, PandaMafia.Runtime.Player.HandSlot.Right));
+                return false;
+            }
 
             Player.ResolveEquipped(weaponCatalog);
             Player.Save();
             NotifyEquipmentChanged();
+            Debug.Log($"[Equip] OK right: {w.displayName}  carry={GetCurrentCarryWeight()}/{maxCarry}");
             return true;
         }
 
-        public bool TryEquipLeft(WeaponData weapon)
+        // -------- Эквип по ссылке (левый) --------
+        public bool TryEquipLeft(WeaponData w)
         {
-            if (weapon == null) return false;
-            if (!Player.EquipLeftById(weapon.id, weapon)) return false;
+            if (w == null) return false;
+
+            int maxCarry = Mathf.RoundToInt(Player.GetMaxCarryWeight());
+            int newWeight = GetCurrentCarryWeight();
+            var replacing = Player.GetEquippedLeft(weaponCatalog);
+            if (replacing) newWeight -= Mathf.Max(0, replacing.weight);
+            newWeight += Mathf.Max(0, w.weight);
+            if (newWeight > maxCarry) { Debug.Log($"[Equip] DENIED (left): carry {newWeight}/{maxCarry}"); return false; }
+
+            if (!Player.MeetsWeaponRequirements(w)) { Debug.Log("[Equip] DENIED (left): requirements"); return false; }
+
+            if (!Player.EquipLeftById(w.id, w))
+            {
+                Debug.Log("[Equip] DENIED (left): " + ExplainEquipFailure(w, PandaMafia.Runtime.Player.HandSlot.Left));
+                return false;
+            }
 
             Player.ResolveEquipped(weaponCatalog);
             Player.Save();
             NotifyEquipmentChanged();
+            Debug.Log($"[Equip] OK left: {w.displayName}  carry={GetCurrentCarryWeight()}/{maxCarry}");
+            return true;
+        }
+
+        // -------- Авто-экип --------
+        public bool TryEquipAuto(WeaponData w)
+        {
+            if (w == null) return false;
+
+            bool rightEmpty = string.IsNullOrEmpty(Player.RightHandWeaponId);
+            // Сначала проверим вес (если будем надевать в правую/левую)
+            int maxCarry = Mathf.RoundToInt(Player.GetMaxCarryWeight());
+            int newWeight = GetCurrentCarryWeight();
+
+            if (w.handling == HandlingType.TwoHand)
+            {
+                // двуручное — заменит обе руки
+                var r = Player.GetEquippedRight(weaponCatalog);
+                var l = Player.GetEquippedLeft(weaponCatalog);
+                if (r) newWeight -= Mathf.Max(0, r.weight);
+                if (l && l != r) newWeight -= Mathf.Max(0, l.weight);
+                newWeight += Mathf.Max(0, w.weight);
+            }
+            else
+            {
+                var replacing = rightEmpty ? Player.GetEquippedRight(weaponCatalog)
+                                           : Player.GetEquippedLeft(weaponCatalog);
+                if (replacing) newWeight -= Mathf.Max(0, replacing.weight);
+                newWeight += Mathf.Max(0, w.weight);
+            }
+
+            if (newWeight > maxCarry) { Debug.Log($"[Equip] DENIED (auto): carry {newWeight}/{maxCarry}"); return false; }
+            if (!Player.MeetsWeaponRequirements(w)) { Debug.Log("[Equip] DENIED (auto): requirements"); return false; }
+
+            bool ok = rightEmpty ? Player.EquipRightById(w.id, w)
+                                 : Player.EquipLeftById(w.id, w);
+
+            if (!ok)
+            {
+                var hand = rightEmpty ? PandaMafia.Runtime.Player.HandSlot.Right
+                                      : PandaMafia.Runtime.Player.HandSlot.Left;
+                Debug.Log("[Equip] DENIED (auto): " + ExplainEquipFailure(w, hand));
+                return false;
+            }
+
+            Player.ResolveEquipped(weaponCatalog);
+            Player.Save();
+            NotifyEquipmentChanged();
+            Debug.Log($"[Equip] OK auto: {w.displayName}  carry={GetCurrentCarryWeight()}/{maxCarry}");
             return true;
         }
 
@@ -201,37 +362,6 @@ namespace PandaMafia.Runtime.Player
         public bool TryUnequipLeft()
         {
             if (!Player.UnequipLeft()) return false;
-
-            Player.ResolveEquipped(weaponCatalog);
-            Player.Save();
-            NotifyEquipmentChanged();
-            return true;
-        }
-
-        // -------- Авто-экип одной кнопкой --------
-        /// <summary>
-        /// Авто-экип:
-        /// - TwoHand → кладём в правую (что автоматически займёт обе руки).
-        /// - OneHand → сперва правая, если занята — левая.
-        /// </summary>
-        public bool TryEquipAuto(WeaponData weapon)
-        {
-            if (weapon == null) return false;
-
-            bool ok;
-            if (weapon.handling == HandlingType.TwoHand)
-            {
-                ok = Player.EquipRightById(weapon.id, weapon);
-            }
-            else
-            {
-                var rightEmpty = string.IsNullOrEmpty(Player.RightHandWeaponId);
-                ok = rightEmpty
-                    ? Player.EquipRightById(weapon.id, weapon)
-                    : Player.EquipLeftById(weapon.id, weapon);
-            }
-
-            if (!ok) return false;
 
             Player.ResolveEquipped(weaponCatalog);
             Player.Save();

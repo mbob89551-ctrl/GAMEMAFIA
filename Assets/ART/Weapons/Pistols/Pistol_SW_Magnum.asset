@@ -20,15 +20,14 @@ MonoBehaviour:
   description: Powerful revolver. High damage, lower accuracy.
   category: 0
   handling: 0
-  basePower: 12
-  damageMin: 15
-  damageMax: 25
-  hitChancePercent: 47
-  rangeInTurns: 2
+  baseHitChance: 0.4
   shotsPerTurn: 1
-  requirements: []
+  damagePerBullet: 1
+  effectiveRange: 5
+  rangeTier2: 10
+  rangeTier3: 20
   weight: 2
-  minCombatLevel: 2
+  requirements: []
   priceGold: 1200
   durability: 0
   stockCurrent: 0

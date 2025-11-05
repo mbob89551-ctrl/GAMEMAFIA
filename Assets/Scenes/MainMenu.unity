@@ -1331,6 +1331,7 @@ RectTransform:
   - {fileID: 317365181}
   - {fileID: 2128470723}
   - {fileID: 207846962}
+  - {fileID: 1409649378}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -6482,6 +6483,7 @@ MonoBehaviour:
   pointsTmp: {fileID: 1101435628}
   hpTmp: {fileID: 1872581978}
   hpLegacy: {fileID: 0}
+  carryTmp: {fileID: 0}
   strengthTmp: {fileID: 1258941139}
   healthTmp: {fileID: 431183031}
   staminaTmp: {fileID: 1085894518}
@@ -10222,6 +10224,63 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1380406616}
   m_CullTransparentMesh: 1
+--- !u!1 &1409649377
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1409649378}
+  - component: {fileID: 1409649379}
+  m_Layer: 5
+  m_Name: CombatTurnTester
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1409649378
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1409649377}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 116745140}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1409649379
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1409649377}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15c84fee765bb304694ce6d8c1f1d22f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatTurnTester
+  playerManager: {fileID: 1276179287}
+  rules: {fileID: 11400000, guid: 1a0dd3c3ae7a7c446a5caa9b1d2af4dd, type: 2}
+  enemyLevel: 1
+  enemyStamina: 4
+  enemyHp: 50
+  distance: 6
+  aimDir: {x: 1, y: 0}
+  dodgeDir: {x: -1, y: 0}
+  randomSeed: 12345
 --- !u!1 &1418662060
 GameObject:
   m_ObjectHideFlags: 0

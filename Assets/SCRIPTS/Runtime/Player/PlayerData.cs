@@ -77,6 +77,55 @@ namespace PandaMafia.Runtime.Player
         public float GetAccuracyBonus()             => _stats.GetAccuracyBonus(Attributes.Accuracy);
         public float GetIncomingDamageMultiplier()  => _stats.GetIncomingDamageMultiplier(Attributes.Stamina);
 
+        // --- ДОБАВЛЕНО: расчёт веса экипа и проверка превышения переносимого веса ---
+
+        /// <summary>
+        /// Текущий суммарный вес экипированных рук. Для двуручного оружия вес считается один раз.
+        /// </summary>
+        public int GetEquippedWeight(WeaponCatalog catalog)
+        {
+            if (catalog == null) return 0;
+
+            var right = string.IsNullOrEmpty(RightHandWeaponId) ? null : catalog.FindById(RightHandWeaponId);
+            var left  = string.IsNullOrEmpty(LeftHandWeaponId)  ? null : catalog.FindById(LeftHandWeaponId);
+
+            int wR = right != null ? Mathf.Max(0, right.weight) : 0;
+            int wL = left  != null ? Mathf.Max(0, left.weight)  : 0;
+
+            // если двуручное — вес считаем один раз
+            if (right != null && left != null && ReferenceEquals(right, left) && right.handling == HandlingType.TwoHand)
+                return wR;
+
+            return wR + wL;
+        }
+
+        /// <summary>
+        /// Проверка: превысим ли переносимый вес, если применим новые правую/левую?
+        /// Передавай newRight/newLeft только те, что планируешь надеть; вторую руку можешь оставить null.
+        /// </summary>
+        private bool WouldExceedCarry(WeaponCatalog catalog, WeaponData newRight, WeaponData newLeft)
+        {
+            if (catalog == null) return false;
+
+            // Какие руки будут после замены (если null — остаётся текущая)
+            var finalRight = newRight ?? (string.IsNullOrEmpty(RightHandWeaponId) ? null : catalog.FindById(RightHandWeaponId));
+            var finalLeft  = newLeft  ?? (string.IsNullOrEmpty(LeftHandWeaponId)  ? null : catalog.FindById(LeftHandWeaponId));
+
+            int wR = finalRight != null ? Mathf.Max(0, finalRight.weight) : 0;
+            int wL = finalLeft  != null ? Mathf.Max(0, finalLeft.weight)  : 0;
+
+            if (finalRight != null && finalLeft != null &&
+                ReferenceEquals(finalRight, finalLeft) &&
+                finalRight.handling == HandlingType.TwoHand)
+            {
+                // двуручное — вес один раз
+                wL = 0;
+            }
+
+            float total = wR + wL;
+            return total > GetMaxCarryWeight();
+        }
+
         // ---------- Уровни/XP ----------
         // ЕДИНСТВЕННАЯ версия AddXp (устраняет CS0111)
         public void AddXp(long amount)
@@ -458,12 +507,85 @@ namespace PandaMafia.Runtime.Player
             // База: 50% при одинаковых уровнях
             float factor = 0.5f;
             int delta = enemyLevel - Level;
-            if (delta > 0)      factor += 0.05f * delta; // +5% за уровень врага
+            if (delta > 0) factor += 0.05f * delta; // +5% за уровень врага
             else if (delta < 0) factor += 0.10f * delta; // -10% за уровень (delta отриц.)
 
             factor = Mathf.Clamp(factor, 0.1f, 2.0f);
             long gain = (long)Mathf.Round(damageDone * factor);
             AddXp(gain);
         }
+        
+        // Эквип ПРАВОЙ руки с проверкой веса
+public bool EquipRightById(string weaponId, WeaponData weaponData, WeaponCatalog catalog)
+{
+    if (string.IsNullOrEmpty(weaponId) || weaponData == null) return false;
+
+    // если в правой уже это же оружие — ничего не меняем
+    if (RightHandWeaponId == weaponId) return false;
+
+    // Смоделируем итоговые руки
+    var newRight = weaponData;
+    var newLeft  = (weaponData.handling == HandlingType.TwoHand)
+        ? weaponData
+        : (string.IsNullOrEmpty(LeftHandWeaponId) ? null : catalog.FindById(LeftHandWeaponId));
+
+    // Проверка веса
+    if (WouldExceedCarry(catalog, newRight, newLeft))
+        return false;
+
+    // Учет копий/инвентаря (как в старых методах)
+    bool sameAsLeft = LeftHandWeaponId == weaponId;
+    int copies = CountInInventory(weaponId);
+    if (sameAsLeft && copies <= 0) return false;
+
+    string prev = RightHandWeaponId;
+
+    if (!RemoveOneFromInventory(weaponId)) return false;
+
+    if (!string.IsNullOrEmpty(prev)) AddOneToInventory(prev);
+
+    RightHandWeaponId = weaponId;
+
+    if (weaponData.handling == HandlingType.TwoHand)
+        LeftHandWeaponId = weaponId;
+
+    return true;
+}
+
+// Эквип ЛЕВОЙ руки с проверкой веса
+public bool EquipLeftById(string weaponId, WeaponData weaponData, WeaponCatalog catalog)
+{
+    if (string.IsNullOrEmpty(weaponId) || weaponData == null) return false;
+
+    // если в левой уже это же оружие — ничего не меняем
+    if (LeftHandWeaponId == weaponId) return false;
+
+    var newLeft  = weaponData;
+    var newRight = (weaponData.handling == HandlingType.TwoHand)
+        ? weaponData
+        : (string.IsNullOrEmpty(RightHandWeaponId) ? null : catalog.FindById(RightHandWeaponId));
+
+    // Проверка веса
+    if (WouldExceedCarry(catalog, newRight, newLeft))
+        return false;
+
+    bool sameAsRight = RightHandWeaponId == weaponId;
+    int copies = CountInInventory(weaponId);
+    if (sameAsRight && copies <= 0) return false;
+
+    string prev = LeftHandWeaponId;
+
+    if (!RemoveOneFromInventory(weaponId)) return false;
+
+    if (!string.IsNullOrEmpty(prev)) AddOneToInventory(prev);
+
+    LeftHandWeaponId = weaponId;
+
+    if (weaponData.handling == HandlingType.TwoHand)
+        RightHandWeaponId = weaponId;
+
+    return true;
+}
+
     }
 }

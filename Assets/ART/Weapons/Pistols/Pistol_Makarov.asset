@@ -20,17 +20,16 @@ MonoBehaviour:
   description: Simple 9mm sidearm. Reliable and light.
   category: 0
   handling: 0
-  basePower: 5
-  damageMin: 16
-  damageMax: 17
-  hitChancePercent: 100
-  rangeInTurns: 1
+  baseHitChance: 0.4
   shotsPerTurn: 1
+  damagePerBullet: 1
+  effectiveRange: 5
+  rangeTier2: 10
+  rangeTier3: 20
+  weight: 6
   requirements:
   - stat: 0
     value: 0
-  weight: 1
-  minCombatLevel: 0
   priceGold: 20
   durability: 0
   stockCurrent: 0

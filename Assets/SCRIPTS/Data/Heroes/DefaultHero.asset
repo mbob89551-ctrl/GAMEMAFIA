@@ -25,6 +25,6 @@ MonoBehaviour:
   startLives: 12
   startEnergy: 100
   levelProgression: {fileID: 11400000, guid: 89bb6db7abb842646ba9285f21624eb5, type: 2}
-  statRules: {fileID: 0}
+  statRules: {fileID: 11400000, guid: 1a0dd3c3ae7a7c446a5caa9b1d2af4dd, type: 2}
   gameRules: {fileID: 11400000, guid: 11724b0c3ce1dff4f8800a15bae0f036, type: 2}
   weaponSkillTracks: []
